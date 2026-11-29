@@ -109,6 +109,17 @@
     },
     {
       "date": "2026-11-29",
+      "period": "after",
+      "value": 99.6,
+      "exercise": {
+        "cardio": false,
+        "strength": false
+      },
+      "createdAt": "2026-11-29T04:34:21.812Z",
+      "updatedAt": "2026-11-29T04:34:21.812Z"
+    },
+    {
+      "date": "2026-11-29",
       "period": "before",
       "value": 101,
       "exercise": {
@@ -2483,5 +2494,5 @@
     "mvn1nacvlvik4z": "2026-11-02T15:06:51.258Z"
   },
   "dataFixVersion": 1,
-  "syncedAt": "2026-11-28T17:48:44.280Z"
+  "syncedAt": "2026-11-29T04:34:26.856Z"
 }
