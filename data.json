@@ -139,6 +139,17 @@
       },
       "createdAt": "2026-11-30T02:03:33.183Z",
       "updatedAt": "2026-11-30T02:03:33.183Z"
+    },
+    {
+      "date": "2026-12-01",
+      "period": "before",
+      "value": 101.15,
+      "exercise": {
+        "cardio": false,
+        "strength": false
+      },
+      "createdAt": "2026-11-30T16:44:16.732Z",
+      "updatedAt": "2026-11-30T16:44:16.732Z"
     }
   ],
   "maoyang": {
@@ -2477,7 +2488,8 @@
           "createdAt": "2026-10-28T08:02:13.942Z",
           "updatedAt": "2026-10-28T08:02:13.942Z"
         }
-      ]
+      ],
+      "2026-12": []
     }
   },
   "height": 180,
@@ -2505,5 +2517,5 @@
     "mvn1nacvlvik4z": "2026-11-02T15:06:51.258Z"
   },
   "dataFixVersion": 1,
-  "syncedAt": "2026-11-30T16:44:02.019Z"
+  "syncedAt": "2026-11-30T16:44:23.631Z"
 }
