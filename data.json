@@ -128,6 +128,17 @@
       },
       "createdAt": "2026-11-28T17:48:39.229Z",
       "updatedAt": "2026-11-28T17:48:39.229Z"
+    },
+    {
+      "date": "2026-11-30",
+      "period": "after",
+      "value": 100.4,
+      "exercise": {
+        "cardio": false,
+        "strength": false
+      },
+      "createdAt": "2026-11-30T02:03:33.183Z",
+      "updatedAt": "2026-11-30T02:03:33.183Z"
     }
   ],
   "maoyang": {
@@ -2494,5 +2505,5 @@
     "mvn1nacvlvik4z": "2026-11-02T15:06:51.258Z"
   },
   "dataFixVersion": 1,
-  "syncedAt": "2026-11-29T04:35:02.461Z"
+  "syncedAt": "2026-11-30T16:44:02.019Z"
 }
