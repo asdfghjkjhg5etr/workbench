@@ -563,7 +563,7 @@ tr:hover td { background: #f8faff; }
   </nav>
   <div class="sidebar-footer" style="flex-direction:column;align-items:flex-start;gap:4px">
     <div style="display:flex;justify-content:space-between;width:100%;align-items:center">
-      <span>v2.9</span>
+      <span>v3.0</span>
       <button class="sync-btn" onclick="openSyncPanel()">🔄 同步</button>
     </div>
     <div class="sync-status" id="sync-status-bar">
@@ -615,8 +615,8 @@ tr:hover td { background: #f8faff; }
   <div class="card">
     <h3 style="margin-bottom:12px">记录体重</h3>
     <div class="weight-entry-row">
-      <div><label>日期</label><input type="date" id="weight-date"></div>
-      <div><label>时段</label><select id="weight-period"><option value="after">☀️ 睡后</option><option value="before">🌙 睡前</option></select></div>
+      <div><label>日期</label><input type="date" id="weight-date" onchange="updateWeightDateHint()"></div>
+      <div><label>时段</label><select id="weight-period" onchange="updateWeightDateHint()"><option value="after">☀️ 睡后</option><option value="before">🌙 睡前</option></select></div>
       <div><label>体重 (kg)</label><input type="number" id="weight-value" placeholder="例: 65.0" step="0.1" min="20" max="300" inputmode="decimal"></div>
       <div><label>身高 (cm)</label><input type="number" id="weight-height" placeholder="例: 175" step="0.1" min="50" max="250" inputmode="decimal" onchange="saveHeight()"></div>
       <div class="exercise-picks">
@@ -625,6 +625,7 @@ tr:hover td { background: #f8faff; }
       </div>
       <button class="btn btn-primary" onclick="addWeight()">记录</button>
     </div>
+    <div id="weight-date-hint" style="font-size:12px;color:var(--text-muted);margin:-6px 0 2px"></div>
   </div>
   <div class="card">
     <div class="card-header">
@@ -1034,8 +1035,31 @@ function deleteTodo(i) { if (confirm('确定删除？')) { tombstone(state.todos
 // ============ WEIGHT ============
 function renderWeightPage() {
   const cp = getCurrentPeriodKey();
-  setWeightDateToday(); autoDetectPeriod(); loadHeight(); renderMonthSelector();
+  setWeightDateToday(); autoDetectPeriod(); updateWeightDateHint(); loadHeight(); renderMonthSelector();
   renderWeightChart(cp); renderWeightStats(cp); renderWeightRecords(cp); renderWeightAdvice(cp); renderBMI();
+}
+// ===== v3.0 日期归属：凌晨记的"睡前"算作前一天 =====
+// 背景：用户凌晨(0-6点)记录的是"昨晚睡前"的体重，应归到前一天；若归到当天，
+// 则当天晚上再记一次睡前时，因 日期+时段 唯一键相同会互相覆盖（冲突）。
+function dateAddDays(dateStr, delta) {
+  const d = new Date(dateStr + 'T12:00:00'); // 中午锚定，避开时区/夏令时导致的跨日偏移
+  d.setDate(d.getDate() + delta);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function isEarlyMorning(recordedAt) {
+  const h = new Date(recordedAt).getHours();
+  return h >= 0 && h < 6; // 凌晨 0:00-5:59
+}
+// 归属日期核心函数：凌晨记睡前 → 减一天；其余情况原样
+function resolveWeightDate(dateStr, period, recordedAt) {
+  if (!dateStr) return dateStr;
+  if (period === 'before' && isEarlyMorning(recordedAt)) return dateAddDays(dateStr, -1);
+  return dateStr;
+}
+function fmtDateCN(dateStr) {
+  if (!dateStr) return '';
+  const [y,m,d] = dateStr.split('-');
+  return `${+m}月${+d}日`;
 }
 function setWeightDateToday() {
   const n = new Date(); document.getElementById('weight-date').value = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
@@ -1043,6 +1067,21 @@ function setWeightDateToday() {
 function autoDetectPeriod() {
   const h = new Date().getHours();
   document.getElementById('weight-period').value = (h >= 22 || h < 6) ? 'before' : 'after';
+}
+// 录入表单实时提示：让用户看见这条记录最终归到哪天
+function updateWeightDateHint() {
+  const el = document.getElementById('weight-date-hint'); if (!el) return;
+  const date = document.getElementById('weight-date').value;
+  const period = document.getElementById('weight-period').value;
+  if (!date) { el.textContent = ''; return; }
+  const finalDate = resolveWeightDate(date, period, new Date());
+  if (finalDate !== date) {
+    el.innerHTML = `🌙 凌晨记录的睡前，将归入 <b>${fmtDateCN(finalDate)}</b>（前一天），避免与当天记录冲突`;
+    el.style.color = '#b45309';
+  } else {
+    el.textContent = '记录将归入 ' + fmtDateCN(finalDate) + (period === 'before' ? ' · 睡前' : ' · 睡后');
+    el.style.color = 'var(--text-muted)';
+  }
 }
 function saveHeight() {
   const h = parseFloat(document.getElementById('weight-height').value);
@@ -1063,7 +1102,7 @@ function renderBMI() {
     c.innerHTML = '记录睡前/睡后体重，输入身高后自动计算 BMI';
     return;
   }
-  const sorted = [...state.weights].sort((a,b)=>new Date(b.date+(b.period==='after'?'T08:00':'T22:00'))-new Date(a.date+(a.period==='after'?'T08:00':'T22:00')));
+  const sorted = [...state.weights].sort((a,b)=>recordMoment(b)-recordMoment(a)); // v3.0: 最新=最近记的
   const latest = sorted[0];
   if (!latest) {
     c.innerHTML = `身高 ${heightCm} cm · 记录体重后计算 BMI`;
@@ -1079,25 +1118,37 @@ function renderBMI() {
   c.innerHTML = `身高 ${heightCm} cm · 最新 ${latest.value.toFixed(1)} kg · BMI <span class="${cls}">${bmiStr}</span> <span class="${cls} bmi-tag">${tag}</span>`;
 }
 function addWeight() {
-  const date = document.getElementById('weight-date').value;
+  const rawDate = document.getElementById('weight-date').value;
   const period = document.getElementById('weight-period').value;
   const val = parseFloat(document.getElementById('weight-value').value);
-  if (!date) { showToast('请选择日期'); return; }
+  if (!rawDate) { showToast('请选择日期'); return; }
   if (!val||val<20||val>300) { showToast('请输入合理的体重(20-300kg)'); return; }
   saveHeight();
+  const now = new Date().toISOString();
+  // v3.0: 用"记录时刻"解析归属日期——凌晨记睡前算前一天，避免与当天同类记录撞键覆盖
+  const date = resolveWeightDate(rawDate, period, new Date());
+  // 同 日期+时段 已有记录：明确告知会覆盖（不再静默去重）
+  const dup = state.weights.find(w => w.date === date && w.period === period);
+  if (dup && !confirm(`⚠️ ${fmtDateCN(date)} 的「${period==='before'?'睡前':'睡后'}」已有记录（${dup.value.toFixed(1)}kg）。\n继续将覆盖这条旧记录，确定吗？`)) return;
   const cardio = !!(document.getElementById('weight-cardio') && document.getElementById('weight-cardio').checked);
   const strength = !!(document.getElementById('weight-strength') && document.getElementById('weight-strength').checked);
-  const now = new Date().toISOString();
   // v2.9: exercise 记录当日运动类型（可都不选，兼容旧数据）
-  state.weights.push({ date, period, value:val, exercise:{ cardio, strength }, createdAt:now, updatedAt:now });
+  // v3.0: 同键覆盖走原地替换，保留 createdAt / id 语义，避免重复
+  const rec = { date, period, value:val, exercise:{ cardio, strength }, createdAt:now, updatedAt:now, recordedAt:now };
+  if (dup) {
+    rec.createdAt = dup.createdAt || now; // 保留原始创建时间，防止墓碑/去重误判
+    state.weights[state.weights.indexOf(dup)] = rec;
+  } else {
+    state.weights.push(rec);
+  }
   state.weights.sort((a,b)=>new Date(a.date+(a.period==='after'?'T08:00':'T22:00'))-new Date(b.date+(b.period==='after'?'T08:00':'T22:00')));
   document.getElementById('weight-value').value='';
   document.getElementById('weight-cardio').checked=false;
   document.getElementById('weight-strength').checked=false;
   saveState();
   const pk = getPeriodKey(date);
-  renderMonthSelector(pk); renderWeightChart(pk); renderWeightStats(pk); renderWeightRecords(pk); renderWeightAdvice(pk); renderBMI();
-  showToast('已记录');
+  renderMonthSelector(pk); renderWeightChart(pk); renderWeightStats(pk); renderWeightRecords(pk); renderWeightAdvice(pk); renderBMI(); updateWeightDateHint();
+  showToast(date !== rawDate ? `已记录，归入前一天 ${fmtDateCN(date)}` : '已记录');
 }
 function getWeightMonthData(pk) {
   const [y,m] = pk.split('-').map(Number);
@@ -1153,7 +1204,8 @@ function renderWeightStats(pk) {
   const avgA = a.length?(a.reduce((s,w)=>s+w.value,0)/a.length).toFixed(1):'-';
   const avgB = b.length?(b.reduce((s,w)=>s+w.value,0)/b.length).toFixed(1):'-';
   const min = Math.min(...vals).toFixed(1), max = Math.max(...vals).toFixed(1);
-  const latest = [...data].sort((a,b)=>new Date(b.date+(b.period==='after'?'T08:00':'T22:00'))-new Date(a.date+(a.period==='after'?'T08:00':'T22:00')))[0]; // v2.3: 按时间排序取最新，不依赖数组顺序
+  // v3.0: 最新 = 最近记的那条（按记录时刻），凌晨归到前一天后仍取真正最后录入的
+  const latest = [...data].sort((a,b)=>recordMoment(b)-recordMoment(a))[0];
   // v2.9: 运动统计 —— 按"天"去重（睡后/睡前同一天的勾选算一次运动），兼容旧数据无 exercise 字段
   const exDays = { cardio:new Set(), strength:new Set() };
   data.forEach(w=>{ if (w.exercise && w.exercise.cardio) exDays.cardio.add(w.date); if (w.exercise && w.exercise.strength) exDays.strength.add(w.date); });
@@ -1188,15 +1240,27 @@ function toggleRecordExercise(date, period, type) {
   const pk = getPeriodKey(date);
   renderWeightStats(pk); renderWeightRecords(pk); renderWeightAdvice(pk);
 }
+// v3.0: 记录时刻（用于按"实际记录时间"排序，最近记的排最上面）；旧数据无 createdAt 时回退到 date+时段
+function recordMoment(w) {
+  const t = new Date(w.recordedAt || w.createdAt || (w.date + (w.period==='after'?'T08:00':'T22:00')));
+  return isNaN(t) ? 0 : t.getTime();
+}
+function fmtRecordTime(w) {
+  const iso = w.recordedAt || w.createdAt;
+  if (!iso) return '';
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
 function renderWeightRecords(pk) {
   const data = getWeightMonthData(pk), c = document.getElementById('weight-records');
   if (data.length===0) { c.innerHTML='<div class="empty-state"><div class="empty-state-icon">⚖️</div><p>本月暂无记录</p></div>'; return; }
   const cur = getCurrentPeriodKey(), isCur = pk===cur;
-  const sorted = [...data].sort((a,b)=>new Date(b.date+(b.period==='after'?'T08:00':'T22:00'))-new Date(a.date+(a.period==='after'?'T08:00':'T22:00')));
+  // v3.0: 按实际记录时刻倒序（最近记的排最上面），不再按归属日期+固定时段
+  const sorted = [...data].sort((a,b)=>recordMoment(b)-recordMoment(a));
   if (isCur) {
     c.innerHTML = sorted.map(w=>`
       <div class="weight-record">
-        <span>${formatDate(w.date)}</span>
+        <span>${formatDate(w.date)}${fmtRecordTime(w)?` <span style="color:var(--text-muted);font-size:12px">${fmtRecordTime(w)}记</span>`:''}</span>
         <span class="time-badge ${w.period==='after'?'time-after':'time-before'}">${w.period==='after'?'☀️ 睡后':'🌙 睡前'}</span>
         <span style="font-weight:600">${w.value.toFixed(1)} kg</span>
         ${exerciseTagsHtml(w, true)}
@@ -1221,7 +1285,7 @@ function renderWeightRecords(pk) {
         </div>
       </div>
       <hr style="border:none;border-top:1px solid var(--border);margin:8px 0">
-      ${sorted.map(w=>`<div class="weight-record"><span>${formatDate(w.date)}</span><span class="time-badge ${w.period==='after'?'time-after':'time-before'}">${w.period==='after'?'☀️ 睡后':'🌙 睡前'}</span><span style="font-weight:600">${w.value.toFixed(1)} kg</span>${exerciseTagsHtml(w, false)}</div>`).join('')}
+      ${sorted.map(w=>`<div class="weight-record"><span>${formatDate(w.date)}${fmtRecordTime(w)?` <span style="color:var(--text-muted);font-size:12px">${fmtRecordTime(w)}记</span>`:''}</span><span class="time-badge ${w.period==='after'?'time-after':'time-before'}">${w.period==='after'?'☀️ 睡后':'🌙 睡前'}</span><span style="font-weight:600">${w.value.toFixed(1)} kg</span>${exerciseTagsHtml(w, false)}</div>`).join('')}
     `;
   }
 }
