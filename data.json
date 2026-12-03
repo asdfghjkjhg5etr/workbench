@@ -185,6 +185,18 @@
       "createdAt": "2026-12-02T15:19:54.412Z",
       "updatedAt": "2026-12-02T15:19:54.412Z",
       "recordedAt": "2026-12-02T15:19:54.412Z"
+    },
+    {
+      "date": "2026-12-03",
+      "period": "after",
+      "value": 98.65,
+      "exercise": {
+        "cardio": false,
+        "strength": false
+      },
+      "createdAt": "2026-12-03T02:50:39.625Z",
+      "updatedAt": "2026-12-03T02:50:39.625Z",
+      "recordedAt": "2026-12-03T02:50:39.625Z"
     }
   ],
   "maoyang": {
@@ -2578,5 +2590,5 @@
     "mvn1nacvlvik4z": "2026-11-02T15:06:51.258Z"
   },
   "dataFixVersion": 1,
-  "syncedAt": "2026-12-02T15:19:59.443Z"
+  "syncedAt": "2026-12-03T02:50:44.662Z"
 }
